@@ -26,6 +26,7 @@ public:
 
 private:
     static constexpr int kWidth = 460, kRow = 26, kTop = 36;
+    static constexpr int kHumAlways = kHumMax / kHumStep + 1;   // far right of the slider
 
     static SettingsWindow*& self() { static SettingsWindow* p = nullptr; return p; }
 
@@ -33,7 +34,7 @@ private:
         self() = this;
         int sw = 0, sh = 0;
         XPLMGetScreenSize(&sw, &sh);
-        const int height = kTop + kRow * (kFxCount + 1) + 44;
+        const int height = kTop + kRow * (kFxCount + 4) + 44;
         left_ = (sw - kWidth) / 2;
         top_ = (sh + height) / 2;
         window_ = XPCreateWidget(left_, top_, left_ + kWidth, top_ - height, 0,
@@ -43,13 +44,24 @@ private:
 
         addRow(0, "Overall strength", masterSlider_, masterText_);
         for (int i = 0; i < kFxCount; ++i) {
-            const int y = rowTop(i + 1);
+            const int row = i + 1 + (i > kHum ? 2 : 0);      // two duration rows follow the hum
+            const int y = rowTop(row);
             check_[i] = add(14, y, 30, "", xpWidgetClass_Button);
             XPSetWidgetProperty(check_[i], xpProperty_ButtonType, xpRadioButton);
             XPSetWidgetProperty(check_[i], xpProperty_ButtonBehavior, xpButtonBehaviorCheckBox);
-            addRow(i + 1, kFx[i].label, slider_[i], text_[i]);
+            addRow(row, kFx[i].label, slider_[i], text_[i]);
         }
-        reset_ = add(kWidth / 2 - 70, rowTop(kFxCount + 1) - 6, kWidth / 2 + 70,
+        addRow(kHum + 2, "    Hum after start", humSlider_, humText_);
+        XPSetWidgetProperty(humSlider_, xpProperty_ScrollBarMin, 1);
+        XPSetWidgetProperty(humSlider_, xpProperty_ScrollBarMax, kHumAlways);
+        XPSetWidgetProperty(humSlider_, xpProperty_ScrollBarPageAmount, 3);
+        addRow(kHum + 3, "    Hum after takeoff", takeoffSlider_, takeoffText_);
+        XPSetWidgetProperty(takeoffSlider_, xpProperty_ScrollBarMax, kTakeoffMax / kTakeoffStep);
+        XPSetWidgetProperty(takeoffSlider_, xpProperty_ScrollBarPageAmount, 1);
+        addRow(kFxCount + 3, "Break every 15 s lasts", breakSlider_, breakText_);
+        XPSetWidgetProperty(breakSlider_, xpProperty_ScrollBarMax, kBreakMax / kBreakStep);
+        XPSetWidgetProperty(breakSlider_, xpProperty_ScrollBarPageAmount, 2);
+        reset_ = add(kWidth / 2 - 70, rowTop(kFxCount + 4) - 6, kWidth / 2 + 70,
                      "Reset to defaults", xpWidgetClass_Button);
         XPSetWidgetProperty(reset_, xpProperty_ButtonType, xpPushButton);
         XPSetWidgetProperty(reset_, xpProperty_ButtonBehavior, xpButtonBehaviorPushButton);
@@ -78,7 +90,23 @@ private:
         XPSetWidgetDescriptor(text, s);
     }
 
+    void showTimes() {
+        char s[16] = "Always";
+        if (settings_->humSeconds > 0) snprintf(s, sizeof s, "%d s", settings_->humSeconds);
+        XPSetWidgetDescriptor(humText_, s);
+        snprintf(s, sizeof s, settings_->takeoffSeconds > 0 ? "%d s" : "Off", settings_->takeoffSeconds);
+        XPSetWidgetDescriptor(takeoffText_, s);
+        snprintf(s, sizeof s, settings_->breakMs > 0 ? "%.2f s" : "Off", settings_->breakMs / 1000.0);
+        XPSetWidgetDescriptor(breakText_, s);
+    }
+
     void refresh() {
+        XPSetWidgetProperty(humSlider_, xpProperty_ScrollBarSliderPosition,
+                            settings_->humSeconds > 0 ? settings_->humSeconds / kHumStep : kHumAlways);
+        XPSetWidgetProperty(takeoffSlider_, xpProperty_ScrollBarSliderPosition,
+                            settings_->takeoffSeconds / kTakeoffStep);
+        XPSetWidgetProperty(breakSlider_, xpProperty_ScrollBarSliderPosition, settings_->breakMs / kBreakStep);
+        showTimes();
         XPSetWidgetProperty(masterSlider_, xpProperty_ScrollBarSliderPosition, settings_->master);
         showPercent(masterText_, settings_->master);
         for (int i = 0; i < kFxCount; ++i) {
@@ -103,6 +131,10 @@ private:
         }
         if (msg == xpMsg_ScrollBarSliderPositionChanged) {
             const int value = int(XPGetWidgetProperty(source, xpProperty_ScrollBarSliderPosition, nullptr));
+            if (source == humSlider_) settings_->humSeconds = value >= kHumAlways ? 0 : value * kHumStep;
+            if (source == takeoffSlider_) settings_->takeoffSeconds = value * kTakeoffStep;
+            if (source == breakSlider_) settings_->breakMs = value * kBreakStep;
+            showTimes();
             if (source == masterSlider_) { settings_->master = value; showPercent(masterText_, value); }
             for (int i = 0; i < kFxCount; ++i)
                 if (source == slider_[i]) { settings_->percent[i] = value; showPercent(text_[i], value); }
@@ -127,6 +159,8 @@ private:
     void (*onChange_)() = nullptr;
     int left_ = 0, top_ = 0;
     XPWidgetID window_ = nullptr, reset_ = nullptr, masterSlider_ = nullptr, masterText_ = nullptr;
+    XPWidgetID humSlider_ = nullptr, humText_ = nullptr, takeoffSlider_ = nullptr, takeoffText_ = nullptr;
+    XPWidgetID breakSlider_ = nullptr, breakText_ = nullptr;
     XPWidgetID check_[kFxCount] = {}, slider_[kFxCount] = {}, text_[kFxCount] = {};
 };
 

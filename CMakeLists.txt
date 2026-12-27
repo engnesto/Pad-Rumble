@@ -15,5 +15,10 @@ set_target_properties(PadRumble PROPERTIES SUFFIX ".xpl"
 
 add_executable(test_effects tests/test_effects.cpp)
 target_include_directories(test_effects PRIVATE src)
+# Drives the real controller, so it is run by hand and not by ctest.
+add_executable(pad_check tests/pad_check.cpp)
+target_include_directories(pad_check PRIVATE src)
+target_link_libraries(pad_check PRIVATE xinput)
+
 enable_testing()
 add_test(NAME effects COMMAND test_effects)

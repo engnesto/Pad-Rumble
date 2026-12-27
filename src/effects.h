@@ -17,6 +17,7 @@ struct SimState {
     bool  retractable = false;
     bool  stallWarning = false;
     float aoaDeg = 0;
+    float warnAoaDeg = 0;        // aircraft's stall warning angle, 0 if unknown
     float groundspeed = 0;       // m/s
     float verticalSpeed = 0;     // m/s, negative is down
     int   surface = 0;           // sim/flightmodel/ground/surface_texture_type
@@ -49,6 +50,7 @@ public:
 
         Motors base = ground;
         if (s.cessna) {
+            trackTakeoff(s, dt);
             const Motors engine = engineEffect(s, dt, settling);
             base.heavy = std::max(base.heavy, engine.heavy);
             base.light = std::max(base.light, engine.light);
@@ -137,6 +139,22 @@ private:
         return {heavy * level * bump_, light * level * bump_};
     }
 
+    // Restarts the takeoff hum once properly airborne. A bounce does not count,
+    // because it needs a few seconds on the ground first.
+    void trackTakeoff(const SimState& s, float dt) {
+        takeoffTime_ += dt;
+        if (s.onGround) { groundTime_ += dt; liftTime_ = 0; return; }
+        liftTime_ += dt;
+        if (liftTime_ < 0.5f) return;
+        if (groundTime_ > 3.0f) takeoffTime_ = 0;
+        groundTime_ = 0;
+    }
+
+    // 1 while the hum should play, fading over its last 3 seconds.
+    static float humFade(float seconds, float elapsed) {
+        return std::clamp((seconds - elapsed) / 3.0f, 0.0f, 1.0f);
+    }
+
     // Below idle a piston engine rocks on its mounts: chugging while cranking,
     // a kick when it catches, and a shudder as it winds down and stops.
     Motors engineEffect(const SimState& s, float dt, bool settling) {
@@ -146,6 +164,7 @@ private:
             ranUp_ = false;
         } else if (rpm > 450 && !ranUp_) {
             ranUp_ = true;
+            humTime_ = 0;
             if (!settling) catchLeft_ = kCatch;
         }
         if (settling || rpm < 5) { catchLeft_ = 0; return {}; }
@@ -161,23 +180,39 @@ private:
             catchLeft_ -= dt;
         }
         Motors m = scaled({rough * (0.35f + 0.65f * pulse), rough * 0.35f}, kEngine);
-        if (rpm >= 450)
-            m.light = std::max(m.light, (0.09f + 0.07f * std::min(1.0f, rpm / 2700.0f)) * gain_.v[kHum]);
+        if (rpm >= 450) {
+            humTime_ += dt;
+            const float left = gain_.humSeconds <= 0 ? 1.0f
+                             : std::max(humFade(gain_.humSeconds, humTime_),
+                                        humFade(gain_.takeoffSeconds, takeoffTime_));
+            m.light = std::max(m.light, (0.09f + 0.07f * std::min(1.0f, rpm / 2700.0f)) * gain_.v[kHum] * left);
+        }
         return m;
     }
 
     Motors stallEffect(const SimState& s, float dt) {
-        if (!s.stallWarning || s.onGround) { stalling_ = false; return {}; }
-        if (!stalling_) { stalling_ = true; stallAoa_ = s.aoaDeg; stallClock_ = 0; }
+        if (s.onGround) { stallHold_ = 0; return {}; }
+        if (s.stallWarning) {
+            if (stallHold_ <= 0) { stallAoa_ = s.aoaDeg; stallClock_ = 0; }
+            stallHold_ = 0.3f;                                   // rides out flicker
+        }
+        const float warnAoa = s.warnAoaDeg > 0 ? s.warnAoaDeg : stallAoa_;
+        if (!s.stallWarning && stallHold_ > 0) {
+            // The warning can drop out in a deep stall, so the wing decides the end.
+            const bool stillStalled = !s.hasShaker && s.aoaDeg > warnAoa && s.aoaDeg < 60;
+            if (!stillStalled) stallHold_ -= dt;
+        }
+        if (stallHold_ <= 0) return {};
         stallClock_ += dt;
         if (s.hasShaker) {
             const bool on = std::fmod(stallClock_, 0.14f) < 0.09f;
             return on ? Motors{1.0f, 0.9f} : Motors{0.15f, 0.0f};
         }
-        // No shaker: light buzz with the horn, then a buffet as AoA keeps rising.
-        const float depth = std::clamp((s.aoaDeg - stallAoa_) / 6.0f, 0.0f, 1.0f);
-        const float shake = 0.7f + 0.3f * std::sin(stallClock_ * 6.2832f * 5.0f);
-        return {0.75f * depth * shake, 0.25f + 0.25f * depth};
+        // No shaker: a buffet that is plain at once and full 2 degrees later, since
+        // light aircraft usually break within a degree or two of the warning.
+        const float depth = std::clamp((s.aoaDeg - warnAoa) / 2.0f, 0.0f, 1.0f);
+        const float shake = 0.75f + 0.25f * std::sin(stallClock_ * 6.2832f * 6.0f);
+        return {(0.60f + 0.40f * depth) * shake, 0.40f + 0.30f * depth};
     }
 
     float random01() {
@@ -192,11 +227,11 @@ private:
     float recentSink_ = 0;
     float thumpLeft_ = 0, thumpLevel_ = 0;
     float bumpLeft_ = 0, bump_ = 0;
-    bool  stalling_ = false;
-    float stallAoa_ = 0, stallClock_ = 0;
+    float stallHold_ = 0, stallAoa_ = 0, stallClock_ = 0;
     static constexpr float kCatch = 0.9f;
     bool  ranUp_ = false;
-    float catchLeft_ = 0, firePhase_ = 0;
+    float catchLeft_ = 0, firePhase_ = 0, humTime_ = 0;
+    float groundTime_ = 0, liftTime_ = 0, takeoffTime_ = 1e6f;
     uint32_t rng_ = 12345;
 };
 

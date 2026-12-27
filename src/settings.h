@@ -22,7 +22,18 @@ constexpr FxInfo kFx[kFxCount] = {
 
 constexpr int kMaxPercent = 200;
 
-struct Gains { float v[kFxCount] = {1, 1, 1, 1, 1, 1, 1}; };
+// Engine hum duration after a start, in seconds; 0 means it never stops.
+constexpr int kHumStep = 10, kHumMax = 300;
+// Engine hum duration after takeoff, in seconds; 0 means none.
+constexpr int kTakeoffStep = 5, kTakeoffMax = 60;
+// Length of the regular pause in long vibration, in ms; 0 means no pauses.
+constexpr int kBreakStep = 50, kBreakMax = 2000;
+
+struct Gains {
+    float v[kFxCount] = {1, 1, 1, 1, 1, 1, 1};
+    float humSeconds = 0;
+    float takeoffSeconds = 0;
+};
 
 struct Settings {
     bool enabled = true;
@@ -30,8 +41,14 @@ struct Settings {
     bool on[kFxCount] = {true, true, true, true, true, true, true};
     int  percent[kFxCount] = {100, 100, 100, 100, 100, 100, 100};
 
+    int  humSeconds = 10;
+    int  takeoffSeconds = 10;
+    int  breakMs = 400;
+
     Gains gains() const {
         Gains g;
+        g.humSeconds = float(humSeconds);
+        g.takeoffSeconds = float(takeoffSeconds);
         for (int i = 0; i < kFxCount; ++i)
             g.v[i] = on[i] ? (master / 100.0f) * (percent[i] / 100.0f) : 0.0f;
         return g;
@@ -50,6 +67,10 @@ struct Settings {
             const int n = sscanf_s(eq + 1, "%d %d", &a, &b);
             if (n >= 1 && !strcmp(line, "enabled")) enabled = a != 0;
             if (n >= 1 && !strcmp(line, "master")) master = std::clamp(a, 0, kMaxPercent);
+            if (n >= 1 && !strcmp(line, "hum_seconds"))
+                humSeconds = a <= 0 ? 0 : std::clamp(a, kHumStep, kHumMax);
+            if (n >= 1 && !strcmp(line, "takeoff_hum_seconds")) takeoffSeconds = std::clamp(a, 0, kTakeoffMax);
+            if (n >= 1 && !strcmp(line, "break_ms")) breakMs = std::clamp(a, 0, kBreakMax);
             for (int i = 0; i < kFxCount; ++i)
                 if (n == 2 && !strcmp(line, kFx[i].key)) {
                     on[i] = a != 0;
@@ -62,7 +83,8 @@ struct Settings {
     bool save(const std::string& path) const {
         FILE* f = nullptr;
         if (fopen_s(&f, path.c_str(), "w") != 0 || !f) return false;
-        fprintf(f, "enabled=%d\nmaster=%d\n", int(enabled), master);
+        fprintf(f, "enabled=%d\nmaster=%d\nhum_seconds=%d\ntakeoff_hum_seconds=%d\nbreak_ms=%d\n",
+                int(enabled), master, humSeconds, takeoffSeconds, breakMs);
         for (int i = 0; i < kFxCount; ++i)
             fprintf(f, "%s=%d %d\n", kFx[i].key, int(on[i]), percent[i]);
         return fclose(f) == 0;

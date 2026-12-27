@@ -4,7 +4,7 @@ Xbox controller vibration for X-Plane 12 on Windows.
 
 | Effect | What you feel |
 |---|---|
-| Stall | Stick shaker pulsing on aircraft fitted with one; otherwise a light buzz that grows into a buffet |
+| Stall | Stick shaker pulsing on aircraft fitted with one; otherwise a buffet that deepens with the stall |
 | Touchdown | A thump per wheel, stronger the harder you land |
 | Ground roll | A texture that follows speed and surface: paved, grass, dirt, gravel, snow |
 | Landing gear | A low rumble while it moves and a thunk when it locks |

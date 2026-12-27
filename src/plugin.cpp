@@ -1,5 +1,4 @@
 // PadRumble: Xbox controller vibration for X-Plane 12.
-#define NOMINMAX
 #include "pad.h"
 #include "effects.h"
 #include "settings.h"
@@ -30,11 +29,13 @@ float testLeft = 0;
 bool  cessna = false, airfoillabs = false;
 bool  wasFlaps = false, engineUp = false;
 float searchIn = 0, lastFlap = 0, flapHold = 0;
+float airTime = 0, landingLeft = 0, landingPeak = 0;   // touchdown log line
+float stallPeak = 0;         // strongest heavy-motor level sent since the warning began
 bool  wasStalling = false, wasConnected = false;
 XPLMMenuID menu = nullptr;
 int   menuItem = -1, enabledItem = -1;
 
-XPLMDataRef drPaused, drReplay, drCrashed, drOnGround, drShaker, drRetract, drStall, drAoa,
+XPLMDataRef drPaused, drReplay, drCrashed, drOnGround, drShaker, drRetract, drStall, drAoa, drWarnAoa,
             drGs, drVs, drSurface, drWheels, drGear, drRpm, drFlap;
 XPLMDataRef drAflRpm = nullptr, drAflFlap = nullptr;
 
@@ -56,6 +57,7 @@ SimState readSim() {
     s.retractable   = geti(drRetract) != 0;
     s.stallWarning  = geti(drStall) != 0;
     s.aoaDeg        = getf(drAoa);
+    s.warnAoaDeg    = getf(drWarnAoa);
     s.groundspeed   = getf(drGs);
     s.verticalSpeed = getf(drVs);
     s.surface       = geti(drSurface);
@@ -150,18 +152,38 @@ float onFrame(float elapsed, float, int, void*) {
         pad.set(testLeft > 1 ? 0.7f : 0.0f, testLeft > 1 ? 0.0f : 0.7f);
         return -1;
     }
+    pad.setBreak(uint32_t(settings.breakMs));
     SimState s = readSim();
     readCessna(s, elapsed);
     const bool stalling = s.stallWarning && !s.onGround;
     if (stalling != wasStalling) {
         wasStalling = stalling;
-        char line[128];
-        snprintf(line, sizeof line, "stall warning %s, AoA %.1f, shaker fitted: %s",
-                 stalling ? "on" : "off", s.aoaDeg, s.hasShaker ? "yes" : "no");
+        char line[160];
+        if (stalling)
+            snprintf(line, sizeof line, "stall warning on, AoA %.1f (warning angle %.1f), shaker fitted: %s",
+                     s.aoaDeg, s.warnAoaDeg, s.hasShaker ? "yes" : "no");
+        else
+            snprintf(line, sizeof line, "stall warning off, AoA %.1f, strongest shake sent %.0f%%",
+                     s.aoaDeg, stallPeak * 100);
         log(line);
+        stallPeak = 0;
     }
     const Motors m = effects.update(s, elapsed, settings.gains());
     pad.set(settings.enabled ? m.heavy : 0, settings.enabled ? m.light : 0);
+    if (s.active) {
+        if (s.onGround && airTime > 5) { landingLeft = 0.5f; landingPeak = 0; }
+        airTime = s.onGround ? 0 : airTime + elapsed;
+    }
+    if (landingLeft > 0) {
+        if (settings.enabled) landingPeak = std::max(landingPeak, m.heavy);
+        if ((landingLeft -= elapsed) <= 0) {
+            char line[160];
+            snprintf(line, sizeof line, "touchdown, strongest shake sent %.0f%%, controller %s, %u writes so far, slowest %u ms",
+                     landingPeak * 100, pad.connected() ? "connected" : "missing", pad.writes(), pad.takeSlowest());
+            log(line);
+        }
+    }
+    if (stalling && settings.enabled) stallPeak = std::max(stallPeak, m.heavy);
     return -1;   // every frame
 }
 
@@ -199,6 +221,7 @@ PLUGIN_API int XPluginStart(char* name, char* sig, char* desc) {
     drRetract  = find("sim/aircraft/gear/acf_gear_retract");
     drStall    = find("sim/cockpit2/annunciators/stall_warning");
     drAoa      = find("sim/flightmodel2/misc/AoA_angle_degrees");
+    drWarnAoa  = find("sim/aircraft/overflow/acf_stall_warn_alpha");
     drGs       = find("sim/flightmodel/position/groundspeed");
     drVs       = find("sim/flightmodel/position/local_vy");
     drSurface  = find("sim/flightmodel/ground/surface_texture_type");
@@ -247,6 +270,7 @@ PLUGIN_API void XPluginReceiveMessage(XPLMPluginID, int msg, void* param) {
         drAflRpm = drAflFlap = nullptr;
         searchIn = 2.0f;
         wasFlaps = engineUp = false;
+        airTime = landingLeft = 0;
     }
 }
 
