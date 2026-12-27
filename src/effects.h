@@ -139,15 +139,15 @@ private:
         return {heavy * level * bump_, light * level * bump_};
     }
 
-    // Restarts the takeoff hum once properly airborne. A bounce does not count,
-    // because it needs a few seconds on the ground first.
+    // Starts the takeoff hum on the very frame the wheels leave, so it follows the
+    // ground roll without a gap. A bounce does not count, because it needs a few
+    // seconds on the ground first; a brief skip on takeoff simply starts it again.
     void trackTakeoff(const SimState& s, float dt) {
         takeoffTime_ += dt;
         if (s.onGround) { groundTime_ += dt; liftTime_ = 0; return; }
+        if (liftTime_ == 0 && groundTime_ > 3.0f) takeoffTime_ = 0;
         liftTime_ += dt;
-        if (liftTime_ < 0.5f) return;
-        if (groundTime_ > 3.0f) takeoffTime_ = 0;
-        groundTime_ = 0;
+        if (liftTime_ >= 0.5f) groundTime_ = 0;
     }
 
     // 1 while the hum should play, fading over its last 3 seconds.

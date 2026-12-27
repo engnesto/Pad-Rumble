@@ -118,8 +118,9 @@ s.warnAoaDeg = 14;
     { Effects e; SimState s = flying(); wheels(s, true); s.groundspeed = 0; s.cessna = true; s.rpm = 700;
       Gains g; g.humSeconds = 10; g.takeoffSeconds = 10;
       peak(e, s, 20, g); CHECK(peak(e, s, 5, g).light == 0);    // start hum is over
-      wheels(s, false); s.rpm = 2400; s.groundspeed = 30;
-      CHECK(peak(e, s, 5, g).light > 0.1f); peak(e, s, 6, g);
+      s.rpm = 2400; s.groundspeed = 30; peak(e, s, 5, g); wheels(s, false);
+      for (int i = 0; i < 40; ++i) CHECK(e.update(s, DT, g).light > 0.1f);   // no gap at lift-off
+      CHECK(peak(e, s, 4, g).light > 0.1f); peak(e, s, 6, g);
       CHECK(peak(e, s, 20, g).light == 0);                      // takeoff hum is over
       wheels(s, true); s.groundspeed = 0; peak(e, s, 1, g); wheels(s, false);
       peak(e, s, 1, g); CHECK(peak(e, s, 5, g).light == 0);     // a bounce does not restart it
