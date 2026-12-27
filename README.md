@@ -14,6 +14,11 @@ Xbox controller vibration for X-Plane 12 on Windows.
 The Cessna effects work in the default Cessna 172s and the Airfoillabs C172 NG Analog.
 Each effect has its own strength slider and on/off switch.
 
+## Install
+
+Download the zip from [Releases](https://github.com/engnesto/Pad-Rumble/releases) and
+follow [INSTALL.md](INSTALL.md), which also covers settings and troubleshooting.
+
 ## Limits
 
 - Windows only, using XInput. The first connected controller is used.
@@ -28,8 +33,12 @@ Needs CMake and the Visual Studio 2022 C++ build tools. The X-Plane SDK files ar
     cmake --build build --config Release
     ctest --test-dir build -C Release
 
-The plugin is written to `dist/PadRumble`. See [INSTALL.md](INSTALL.md) for
-installation, settings and troubleshooting.
+The plugin is written to `dist/PadRumble`.
+
+## License
+
+PadRumble is released under the [MIT License](LICENSE). The files in `sdk/` have their
+own license, see below.
 
 ## Credits
 

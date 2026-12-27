@@ -5,9 +5,9 @@
 ## Install or update
 
 1. Close X-Plane.
-2. Build the plugin (see [README.md](README.md)), then copy the whole folder
-   `dist/PadRumble` into `<X-Plane 12>/Resources/plugins`. When updating, replace
-   the existing file.
+2. Unzip the download and copy the whole `PadRumble` folder into
+   `<X-Plane 12>/Resources/plugins`. When updating, replace the existing files.
+   If you built the plugin yourself, the folder is `dist/PadRumble`.
 3. Check that the file ended up exactly here:
    `<X-Plane 12>/Resources/plugins/PadRumble/win_x64/PadRumble.xpl`
 4. Turn the controller on, then start X-Plane.
