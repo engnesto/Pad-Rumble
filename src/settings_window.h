@@ -59,6 +59,7 @@ private:
         XPSetWidgetProperty(takeoffSlider_, xpProperty_ScrollBarMax, kTakeoffMax / kTakeoffStep);
         XPSetWidgetProperty(takeoffSlider_, xpProperty_ScrollBarPageAmount, 1);
         addRow(kFxCount + 3, "Break every 15 s lasts", breakSlider_, breakText_);
+        XPSetWidgetProperty(breakSlider_, xpProperty_ScrollBarMin, kBreakMin / kBreakStep);
         XPSetWidgetProperty(breakSlider_, xpProperty_ScrollBarMax, kBreakMax / kBreakStep);
         XPSetWidgetProperty(breakSlider_, xpProperty_ScrollBarPageAmount, 2);
         reset_ = add(kWidth / 2 - 70, rowTop(kFxCount + 4) - 6, kWidth / 2 + 70,
@@ -96,7 +97,7 @@ private:
         XPSetWidgetDescriptor(humText_, s);
         snprintf(s, sizeof s, settings_->takeoffSeconds > 0 ? "%d s" : "Off", settings_->takeoffSeconds);
         XPSetWidgetDescriptor(takeoffText_, s);
-        snprintf(s, sizeof s, settings_->breakMs > 0 ? "%.2f s" : "Off", settings_->breakMs / 1000.0);
+        snprintf(s, sizeof s, "%.2f s", settings_->breakMs / 1000.0);
         XPSetWidgetDescriptor(breakText_, s);
     }
 

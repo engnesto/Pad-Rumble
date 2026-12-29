@@ -97,7 +97,12 @@ s.warnAoaDeg = 14;
       s.groundspeed = 0; s.rpm = 0; peak(e, s, 1, g); s.rpm = 700; peak(e, s, 2, g);
       CHECK(peak(e, s, 5, g).light > 0.08f);                    // a new start restarts it
       g.humSeconds = 0; CHECK(peak(e, s, 60, g).light > 0.08f); peak(e, s, 60, g);
-      CHECK(peak(e, s, 5, g).light > 0.08f); }                  // always
+      CHECK(peak(e, s, 5, g).light > 0.08f);                    // always on the ground
+      g.takeoffSeconds = 20; s.rpm = 2400; s.groundspeed = 30; wheels(s, false);
+      CHECK(peak(e, s, 10, g).light > 0.1f); peak(e, s, 11, g);
+      CHECK(peak(e, s, 60, g).light == 0);                      // in the air only the takeoff time counts
+      s.rpm = 700; s.groundspeed = 0; wheels(s, true); peak(e, s, 1, g);
+      for (int i = 0; i < 4000; ++i) CHECK(e.update(s, DT, g).light > 0.08f); }   // landed and stopped: back for good
     { Settings a; a.humSeconds = 0; const char* path = "test_hum.ini"; a.save(path);
       Settings b; b.load(path); CHECK(b.humSeconds == 0);
       a.humSeconds = 120; a.save(path); b.load(path); CHECK(b.humSeconds == 120); remove(path); }
@@ -126,8 +131,10 @@ s.warnAoaDeg = 14;
       peak(e, s, 1, g); CHECK(peak(e, s, 5, g).light == 0);     // a bounce does not restart it
       wheels(s, true); peak(e, s, 5, g); wheels(s, false); g.takeoffSeconds = 0;
       peak(e, s, 1, g); CHECK(peak(e, s, 5, g).light == 0); }   // off
-    { Settings a; a.takeoffSeconds = 25; a.breakMs = 0; const char* path = "test_times.ini"; a.save(path);
-      Settings b; b.load(path); CHECK(b.takeoffSeconds == 25 && b.breakMs == 0 && b.humSeconds == 10); remove(path); }
+    { Settings a; a.takeoffSeconds = 25; a.breakMs = 10; const char* path = "test_times.ini"; a.save(path);
+      Settings b; b.load(path); CHECK(b.takeoffSeconds == 25 && b.breakMs == 10 && b.humSeconds == 10);
+      a.breakMs = 400; a.save(path); b.load(path); CHECK(b.breakMs == 200);        // older files are brought into range
+      a.breakMs = 0; a.save(path); b.load(path); CHECK(b.breakMs == 10); remove(path); }
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

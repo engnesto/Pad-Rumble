@@ -29,6 +29,8 @@ public:
         return level;
     }
 
+    bool resting() const { return resting_; }
+
 private:
     bool running_ = false, resting_ = false;
     uint64_t since_ = 0;

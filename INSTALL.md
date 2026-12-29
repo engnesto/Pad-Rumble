@@ -24,13 +24,16 @@ Choose Plugins > PadRumble > Settings.
   100% is the default. Strong effects are already near the motors' limit, so going
   above 100% changes them less than the subtle ones.
 - **Hum after start** sets how long the Cessna engine hum lasts after each engine
-  start: 10 to 300 seconds, or Always at the far right. The default is 10 seconds.
+  start: 10 to 300 seconds, or Always at the far right. Always keeps the hum on
+  whenever you are on the ground with the engine running, including after you land.
+  The default is 10 seconds.
 - **Hum after takeoff** plays the hum again as you leave the ground, for up to
   60 seconds, or Off at the far left. The default is 10 seconds. To switch all
   hum off, untick Cessna engine hum.
 - **Break every 15 s lasts** sets the length of the short pause in long, gentle
   vibration. Some controllers go quiet after about a minute without one. Landings
-  and stalls are never held back. The default is 0.40 seconds; Off removes it.
+  and stalls are never held back. The range is 0.01 to 0.20 seconds and the default
+  is 0.20. If long vibration goes quiet, use a longer break.
 - **Reset to defaults** puts everything back to its default and on.
 
 Changes apply at once and are remembered in

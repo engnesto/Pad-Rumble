@@ -182,9 +182,11 @@ private:
         Motors m = scaled({rough * (0.35f + 0.65f * pulse), rough * 0.35f}, kEngine);
         if (rpm >= 450) {
             humTime_ += dt;
-            const float left = gain_.humSeconds <= 0 ? 1.0f
-                             : std::max(humFade(gain_.humSeconds, humTime_),
-                                        humFade(gain_.takeoffSeconds, takeoffTime_));
+            // "Always" covers all time on the ground, so the hum is back after a landing.
+            // In the air the takeoff duration decides.
+            const float start = gain_.humSeconds > 0 ? humFade(gain_.humSeconds, humTime_)
+                              : s.onGround ? 1.0f : 0.0f;
+            const float left = std::max(start, humFade(gain_.takeoffSeconds, takeoffTime_));
             m.light = std::max(m.light, (0.09f + 0.07f * std::min(1.0f, rpm / 2700.0f)) * gain_.v[kHum] * left);
         }
         return m;

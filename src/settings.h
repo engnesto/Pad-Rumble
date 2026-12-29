@@ -22,12 +22,12 @@ constexpr FxInfo kFx[kFxCount] = {
 
 constexpr int kMaxPercent = 200;
 
-// Engine hum duration after a start, in seconds; 0 means it never stops.
+// Engine hum duration after a start, in seconds; 0 means always while on the ground.
 constexpr int kHumStep = 10, kHumMax = 300;
 // Engine hum duration after takeoff, in seconds; 0 means none.
 constexpr int kTakeoffStep = 5, kTakeoffMax = 60;
-// Length of the regular pause in long vibration, in ms; 0 means no pauses.
-constexpr int kBreakStep = 50, kBreakMax = 2000;
+// Length of the regular pause in long vibration, in ms.
+constexpr int kBreakStep = 10, kBreakMin = 10, kBreakMax = 200;
 
 struct Gains {
     float v[kFxCount] = {1, 1, 1, 1, 1, 1, 1};
@@ -43,7 +43,7 @@ struct Settings {
 
     int  humSeconds = 10;
     int  takeoffSeconds = 10;
-    int  breakMs = 400;
+    int  breakMs = kBreakMax;
 
     Gains gains() const {
         Gains g;
@@ -70,7 +70,7 @@ struct Settings {
             if (n >= 1 && !strcmp(line, "hum_seconds"))
                 humSeconds = a <= 0 ? 0 : std::clamp(a, kHumStep, kHumMax);
             if (n >= 1 && !strcmp(line, "takeoff_hum_seconds")) takeoffSeconds = std::clamp(a, 0, kTakeoffMax);
-            if (n >= 1 && !strcmp(line, "break_ms")) breakMs = std::clamp(a, 0, kBreakMax);
+            if (n >= 1 && !strcmp(line, "break_ms")) breakMs = std::clamp(a, kBreakMin, kBreakMax);
             for (int i = 0; i < kFxCount; ++i)
                 if (n == 2 && !strcmp(line, kFx[i].key)) {
                     on[i] = a != 0;

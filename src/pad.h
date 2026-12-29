@@ -55,7 +55,7 @@ private:
         uint32_t sent = 0;
         ULONGLONG lastSend = 0, lastSearch = 0;
         while (run_) {
-            Sleep(20);
+            Sleep(breather.resting() ? 5 : 20);
             const ULONGLONG now = GetTickCount64();
             if (slot_ < 0) {
                 if (lastSearch && now - lastSearch < 2000) continue;
@@ -69,8 +69,11 @@ private:
             }
             // If the sim stops updating (loading, frozen), silence the motors.
             const ULONGLONG set = lastSet_;
+            const bool wasResting = breather.resting();
             const uint32_t want = breather.apply((now > set && now - set > 300) ? 0u : target_.load(), now, breakMs_);
-            if (now - lastSend < kMinGap) continue;
+            // A break can be shorter than the usual gap, so its start and end go out at once.
+            const bool edge = breather.resting() != wasResting;
+            if (!edge && now - lastSend < kMinGap) continue;
             // A steady level is repeated now and then in case the pad lets it lapse.
             if (want == sent && now - lastSend < 1000) continue;
             if (!send(want)) { slot_ = -1; continue; }
@@ -92,7 +95,7 @@ private:
     std::thread thread_;
     std::atomic<bool> run_{false};
     std::atomic<int> slot_{-1};
-    std::atomic<uint32_t> target_{0}, breakMs_{400};
+    std::atomic<uint32_t> target_{0}, breakMs_{200};
     std::atomic<ULONGLONG> lastSet_{0};
     std::atomic<unsigned> writes_{0}, slowest_{0};
 };
